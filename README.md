@@ -2,6 +2,10 @@
 
 A modern, responsive **Pomodoro Focus Timer & Mission List** web application built with **[Jaspr](https://jaspr.site)** — the modern Dart web framework.
 
+[![Deploy to GitHub Pages](https://github.com/amirmhmdi/mission_control_jaspr/actions/workflows/deploy.yml/badge.svg)](https://github.com/amirmhmdi/mission_control_jaspr/actions/workflows/deploy.yml)
+
+🌐 **Live Demo**: [https://amirmhmdi.github.io/mission_control_jaspr/](https://amirmhmdi.github.io/mission_control_jaspr/)
+
 ---
 
 ## 📌 Project Overview & Origin
@@ -31,6 +35,7 @@ The entire codebase was converted into a type-safe, component-driven Jaspr appli
 - 💾 **Local Storage Persistence**: Automatically saves your missions, custom durations, and daily session counts across reloads.
 - 🔊 **Web Audio Notifications**: Synthesized completion alert beep using the browser's Web Audio API.
 - 🎨 **Modern Dark Aesthetic**: Responsive layout styled with Bootstrap 5.3 and custom dark surface CSS.
+- 🚀 **Automated CI/CD**: Automatic unit testing and GitHub Pages deployment powered by GitHub Actions.
 
 ---
 
@@ -40,7 +45,8 @@ The entire codebase was converted into a type-safe, component-driven Jaspr appli
 - **State Management**: [BLoC](https://pub.dev/packages/bloc) (`^8.1.4`)
 - **Dependency Injection**: [GetIt](https://pub.dev/packages/get_it) (`^8.3.0`)
 - **Testing**: [bloc_test](https://pub.dev/packages/bloc_test) & [test](https://pub.dev/packages/test)
-- **Language**: [Dart SDK](https://dart.dev) (`^3.9.2`)
+- **CI/CD & Hosting**: [GitHub Actions](https://github.com/features/actions) & [GitHub Pages](https://pages.github.com/)
+- **Language**: [Dart SDK](https://dart.dev) (`^3.9.2`) / Flutter SDK
 - **Styling**: Bootstrap 5.3, Google Fonts (Sora & Inter), and custom CSS
 - **Browser APIs**: `universal_web` for `localStorage` and `AudioContext`
 - **AI Pair Programmer**: Antigravity, powered by Gemini 3.6 Flash!
@@ -76,6 +82,9 @@ lib/
 └── services/
     ├── audio_service.dart      # Abstract Audio Service & Web Audio API
     └── storage_service.dart    # Abstract Storage Service & Web LocalStorage
+.github/
+└── workflows/
+    └── deploy.yml              # GitHub Actions Workflow for Automated Deployment
 test/
 ├── bloc/
 │   ├── missions_bloc_test.dart # Unit tests for MissionsBloc
@@ -86,11 +95,24 @@ test/
 
 ---
 
-## 🏃 Getting Started
+## 🚀 CI/CD & GitHub Pages Deployment
+
+This project uses an automated GitHub Actions pipeline ([.github/workflows/deploy.yml](file:///.github/workflows/deploy.yml)).
+
+Every push to `main` or `master`:
+1. Sets up the Flutter SDK environment.
+2. Resolves dependencies via `flutter pub get`.
+3. Runs all 15 BLoC unit tests via `flutter test`.
+4. Compiles the production Web bundle via `flutter pub run build_runner build --release -o web:build/jaspr`.
+5. Adds a `.nojekyll` configuration and deploys to **GitHub Pages**.
+
+---
+
+## 🏃 Getting Started Locally
 
 ### Prerequisites
 
-Ensure you have the [Dart SDK](https://dart.dev/get-dart) installed, along with the Jaspr CLI:
+Ensure you have the [Flutter SDK](https://flutter.dev/docs/get-started/install) installed, along with the Jaspr CLI:
 
 ```bash
 dart pub global activate jaspr_cli
@@ -99,13 +121,13 @@ dart pub global activate jaspr_cli
 ### 1. Install Dependencies
 
 ```bash
-dart pub get
+flutter pub get
 ```
 
 ### 2. Run Unit Tests
 
 ```bash
-dart test
+flutter test
 ```
 
 ### 3. Run in Development Mode
@@ -119,7 +141,7 @@ Open **`http://localhost:8080`** in your browser. The development server support
 ### 4. Build for Production
 
 ```bash
-jaspr build
+flutter pub run build_runner build --release -o web:build/jaspr
 ```
 
 The compiled production web bundle will be generated inside the `build/jaspr/` directory.
