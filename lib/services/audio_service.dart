@@ -1,9 +1,14 @@
 import 'package:universal_web/web.dart' as web;
 
-class AudioService {
-  static web.AudioContext? _audioContext;
+abstract class AudioService {
+  void playNotificationSound();
+}
 
-  static void playNotificationSound() {
+class WebAudioService implements AudioService {
+  web.AudioContext? _audioContext;
+
+  @override
+  void playNotificationSound() {
     try {
       _audioContext ??= web.AudioContext();
       final context = _audioContext!;

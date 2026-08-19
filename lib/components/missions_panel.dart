@@ -2,112 +2,51 @@ import 'dart:async';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../models/mission.dart';
-import '../services/storage_service.dart';
+import '../bloc/missions/missions_bloc.dart';
+import '../bloc/missions/missions_event.dart';
+import '../injection.dart';
 
 class MissionsPanel extends StatefulComponent {
-  final void Function(int doneCount, int incompleteCount) onMissionsChanged;
-
-  const MissionsPanel({
-    super.key,
-    required this.onMissionsChanged,
-  });
+  const MissionsPanel({super.key});
 
   @override
   State<MissionsPanel> createState() => _MissionsPanelState();
 }
 
 class _MissionsPanelState extends State<MissionsPanel> {
-  List<Mission> _missions = [];
+  late final MissionsBloc _missionsBloc;
+  StreamSubscription? _sub;
   String _inputText = '';
-  String _errorText = '';
 
   @override
   void initState() {
     super.initState();
-    _loadMissions();
-  }
-
-  void _loadMissions() {
-    final raw = StorageService.loadJSON('missions', []);
-    if (raw is List) {
-      _missions = raw
-          .whereType<Map<String, dynamic>>()
-          .map((item) => Mission.fromJson(item))
-          .toList();
-    } else {
-      _missions = [];
-    }
-    _notifyParent();
-  }
-
-  void _persist() {
-    StorageService.saveJSON('missions', _missions.map((m) => m.toJson()).toList());
-    _notifyParent();
-  }
-
-  void _notifyParent() {
-    final done = _missions.where((m) => m.completed).length;
-    final incomplete = _missions.where((m) => !m.completed).length;
-    Future.microtask(() {
-      component.onMissionsChanged(done, incomplete);
+    _missionsBloc = getIt<MissionsBloc>();
+    _sub = _missionsBloc.stream.listen((_) {
+      setState(() {});
     });
+    _missionsBloc.add(const LoadMissions());
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   void _addMission() {
-    final trimmed = _inputText.trim();
-    if (trimmed.isEmpty) {
+    _missionsBloc.add(AddMission(_inputText));
+    if (_inputText.trim().isNotEmpty) {
       setState(() {
-        _errorText = 'Enter a mission before adding it.';
+        _inputText = '';
       });
-      return;
     }
-
-    final id = DateTime.now().millisecondsSinceEpoch.toString();
-    final newMission = Mission(id: id, text: trimmed);
-
-    setState(() {
-      _missions.add(newMission);
-      _inputText = '';
-      _errorText = '';
-    });
-    _persist();
-  }
-
-  void _toggleComplete(String id) {
-    setState(() {
-      _missions = _missions.map((m) {
-        if (m.id == id) {
-          return m.copyWith(completed: !m.completed);
-        }
-        return m;
-      }).toList();
-    });
-    _persist();
-  }
-
-  void _setCurrent(String id) {
-    setState(() {
-      _missions = _missions.map((m) {
-        if (m.id == id) {
-          return m.copyWith(isCurrent: !m.isCurrent);
-        } else {
-          return m.copyWith(isCurrent: false);
-        }
-      }).toList();
-    });
-    _persist();
-  }
-
-  void _removeMission(String id) {
-    setState(() {
-      _missions.removeWhere((m) => m.id == id);
-    });
-    _persist();
   }
 
   @override
   Component build(BuildContext context) {
+    final state = _missionsBloc.state;
+
     return div(classes: 'col-12 col-lg-6', [
       section(
         classes: 'panel card bg-body-tertiary border-0 rounded-4 p-4 p-md-5 h-100',
@@ -152,14 +91,14 @@ class _MissionsPanelState extends State<MissionsPanel> {
             ],
           ),
 
-          if (_errorText.isNotEmpty)
+          if (state.errorText.isNotEmpty)
             p(classes: 'mission-form__error text-danger small', [
-              Component.text(_errorText),
+              Component.text(state.errorText),
             ]),
 
           // Mission list
           ul(id: 'mission-list', classes: 'mission-list list-group list-group-flush mt-3', [
-            for (final mission in _missions)
+            for (final mission in state.missions)
               li(
                 classes: 'mission-item list-group-item d-flex align-items-center gap-2 '
                     '${mission.completed ? 'is-complete' : ''} '
@@ -171,7 +110,7 @@ class _MissionsPanelState extends State<MissionsPanel> {
                     id: 'mission-check-${mission.id}',
                     checked: mission.completed,
                     onChange: (value) {
-                      _toggleComplete(mission.id);
+                      _missionsBloc.add(ToggleMissionComplete(mission.id));
                     },
                   ),
                   label(
@@ -183,14 +122,14 @@ class _MissionsPanelState extends State<MissionsPanel> {
                     type: ButtonType.button,
                     classes: 'mission-item__current-btn btn btn-sm btn-outline-secondary rounded-pill',
                     attributes: {'aria-pressed': mission.isCurrent ? 'true' : 'false'},
-                    onClick: () => _setCurrent(mission.id),
+                    onClick: () => _missionsBloc.add(SetCurrentMission(mission.id)),
                     [Component.text(mission.isCurrent ? 'Current' : 'Set current')],
                   ),
                   button(
                     type: ButtonType.button,
                     classes: 'mission-item__delete btn-close btn-close-white',
                     attributes: {'aria-label': 'Delete mission "${mission.text}"'},
-                    onClick: () => _removeMission(mission.id),
+                    onClick: () => _missionsBloc.add(DeleteMission(mission.id)),
                     [],
                   ),
                 ],

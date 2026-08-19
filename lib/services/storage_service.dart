@@ -1,10 +1,16 @@
 import 'dart:convert';
 import 'package:universal_web/web.dart' as web;
 
-class StorageService {
+abstract class StorageService {
+  dynamic loadJSON(String key, dynamic fallback);
+  bool saveJSON(String key, dynamic value);
+}
+
+class WebStorageService implements StorageService {
   static const String prefix = 'missionControl:';
 
-  static dynamic loadJSON(String key, dynamic fallback) {
+  @override
+  dynamic loadJSON(String key, dynamic fallback) {
     try {
       final raw = web.window.localStorage.getItem('$prefix$key');
       if (raw == null || raw.isEmpty) return fallback;
@@ -14,7 +20,8 @@ class StorageService {
     }
   }
 
-  static bool saveJSON(String key, dynamic value) {
+  @override
+  bool saveJSON(String key, dynamic value) {
     try {
       web.window.localStorage.setItem('$prefix$key', jsonEncode(value));
       return true;

@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../models/durations.dart';
-import '../services/audio_service.dart';
-import '../services/storage_service.dart';
+import '../bloc/timer/timer_bloc.dart';
+import '../bloc/timer/timer_event.dart';
+import '../injection.dart';
 
 class TimerPanel extends StatefulComponent {
   const TimerPanel({super.key});
@@ -18,151 +18,32 @@ class _TimerPanelState extends State<TimerPanel> {
   static const double ringRadius = 98.0;
   static final double ringCircumference = 2 * math.pi * ringRadius;
 
-  late DurationsSettings _durations;
-  String _mode = 'pomodoro'; // 'pomodoro', 'short', 'long'
-  late int _remainingSeconds;
-  bool _isRunning = false;
-  int _completedPomodoros = 0;
-  Timer? _timer;
+  late final TimerBloc _timerBloc;
+  StreamSubscription? _sub;
 
   late int _inputPomodoro;
   late int _inputShort;
   late int _inputLong;
-  String _settingsError = '';
 
   @override
   void initState() {
     super.initState();
-    final saved = StorageService.loadJSON('durations', null);
-    if (saved != null && saved is Map<String, dynamic>) {
-      _durations = DurationsSettings.fromJson(saved);
-    } else {
-      _durations = const DurationsSettings();
-    }
-    _inputPomodoro = _durations.pomodoro;
-    _inputShort = _durations.shortBreak;
-    _inputLong = _durations.longBreak;
-    _remainingSeconds = _totalSecondsForMode(_mode);
+    _timerBloc = getIt<TimerBloc>();
+    _sub = _timerBloc.stream.listen((_) {
+      setState(() {});
+    });
+    _timerBloc.add(const LoadTimerSettings());
+
+    final d = _timerBloc.state.durations;
+    _inputPomodoro = d.pomodoro;
+    _inputShort = d.shortBreak;
+    _inputLong = d.longBreak;
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _sub?.cancel();
     super.dispose();
-  }
-
-  int _totalSecondsForMode(String mode) {
-    switch (mode) {
-      case 'short':
-        return _durations.shortBreak * 60;
-      case 'long':
-        return _durations.longBreak * 60;
-      case 'pomodoro':
-      default:
-        return _durations.pomodoro * 60;
-    }
-  }
-
-  void _setMode(String newMode) {
-    _timer?.cancel();
-    setState(() {
-      _isRunning = false;
-      _mode = newMode;
-      _remainingSeconds = _totalSecondsForMode(newMode);
-    });
-  }
-
-  void _startTimer() {
-    if (_isRunning) return;
-    setState(() {
-      _isRunning = true;
-    });
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_remainingSeconds > 1) {
-        setState(() {
-          _remainingSeconds -= 1;
-        });
-      } else {
-        _timer?.cancel();
-        _handleSessionComplete();
-      }
-    });
-  }
-
-  void _pauseTimer() {
-    if (!_isRunning) return;
-    _timer?.cancel();
-    setState(() {
-      _isRunning = false;
-    });
-  }
-
-  void _stopTimer() {
-    _timer?.cancel();
-    setState(() {
-      _isRunning = false;
-      _remainingSeconds = _totalSecondsForMode(_mode);
-    });
-  }
-
-  void _handleSessionComplete() {
-    AudioService.playNotificationSound();
-    final finishedMode = _mode;
-
-    String nextMode = 'pomodoro';
-    int nextCompletedCount = _completedPomodoros;
-
-    if (finishedMode == 'pomodoro') {
-      nextCompletedCount += 1;
-      nextMode = (nextCompletedCount % 4 == 0) ? 'long' : 'short';
-      _incrementDailySession();
-    } else {
-      nextMode = 'pomodoro';
-    }
-
-    setState(() {
-      _isRunning = false;
-      _completedPomodoros = nextCompletedCount;
-      _mode = nextMode;
-      _remainingSeconds = _totalSecondsForMode(nextMode);
-    });
-  }
-
-  void _incrementDailySession() {
-    final today = DateTime.now().toIso8601String().substring(0, 10);
-    final record = StorageService.loadJSON('dailySessions', {'date': today, 'count': 0});
-    int currentCount = 0;
-    if (record is Map && record['date'] == today) {
-      currentCount = (record['count'] as num?)?.toInt() ?? 0;
-    }
-    StorageService.saveJSON('dailySessions', {'date': today, 'count': currentCount + 1});
-  }
-
-  void _saveSettings() {
-    if (_inputPomodoro < 1 || _inputPomodoro > 90 ||
-        _inputShort < 1 || _inputShort > 90 ||
-        _inputLong < 1 || _inputLong > 90) {
-      setState(() {
-        _settingsError = 'Durations must be whole numbers between 1 and 90 minutes.';
-      });
-      return;
-    }
-
-    final newSettings = DurationsSettings(
-      pomodoro: _inputPomodoro,
-      shortBreak: _inputShort,
-      longBreak: _inputLong,
-    );
-
-    StorageService.saveJSON('durations', newSettings.toJson());
-
-    setState(() {
-      _durations = newSettings;
-      _settingsError = '';
-      if (!_isRunning) {
-        _remainingSeconds = _totalSecondsForMode(_mode);
-      }
-    });
   }
 
   String _formatTime(int totalSecs) {
@@ -173,15 +54,16 @@ class _TimerPanelState extends State<TimerPanel> {
 
   @override
   Component build(BuildContext context) {
-    final totalSecs = _totalSecondsForMode(_mode);
-    final progressFraction = totalSecs > 0 ? _remainingSeconds / totalSecs : 0.0;
+    final state = _timerBloc.state;
+    final totalSecs = state.totalSecondsForCurrentMode;
+    final progressFraction = totalSecs > 0 ? state.remainingSeconds / totalSecs : 0.0;
     final strokeDashoffset = ringCircumference * (1.0 - progressFraction);
 
     String sessionLabel = '';
-    if (_mode == 'pomodoro') {
-      final cycleInBlock = (_completedPomodoros % 4) + 1;
+    if (state.mode == 'pomodoro') {
+      final cycleInBlock = (state.completedPomodoros % 4) + 1;
       sessionLabel = 'Mission $cycleInBlock of 4';
-    } else if (_mode == 'short') {
+    } else if (state.mode == 'short') {
       sessionLabel = 'Short Break';
     } else {
       sessionLabel = 'Long Break';
@@ -198,20 +80,20 @@ class _TimerPanelState extends State<TimerPanel> {
           div(classes: 'nav nav-pills mode-tabs mb-4', attributes: {'role': 'tablist', 'aria-label': 'Timer mode'}, [
             button(
               type: ButtonType.button,
-              classes: 'nav-link mode-tab ${_mode == 'pomodoro' ? 'is-active' : ''}',
-              onClick: () => _setMode('pomodoro'),
+              classes: 'nav-link mode-tab ${state.mode == 'pomodoro' ? 'is-active' : ''}',
+              onClick: () => _timerBloc.add(const SetTimerMode('pomodoro')),
               [Component.text('Pomodoro')],
             ),
             button(
               type: ButtonType.button,
-              classes: 'nav-link mode-tab ${_mode == 'short' ? 'is-active' : ''}',
-              onClick: () => _setMode('short'),
+              classes: 'nav-link mode-tab ${state.mode == 'short' ? 'is-active' : ''}',
+              onClick: () => _timerBloc.add(const SetTimerMode('short')),
               [Component.text('Short Break')],
             ),
             button(
               type: ButtonType.button,
-              classes: 'nav-link mode-tab ${_mode == 'long' ? 'is-active' : ''}',
-              onClick: () => _setMode('long'),
+              classes: 'nav-link mode-tab ${state.mode == 'long' ? 'is-active' : ''}',
+              onClick: () => _timerBloc.add(const SetTimerMode('long')),
               [Component.text('Long Break')],
             ),
           ]),
@@ -243,7 +125,7 @@ class _TimerPanelState extends State<TimerPanel> {
               attributes: {'aria-hidden': 'true'},
             ),
             div(id: 'timer-display', classes: 'timer-display', [
-              Component.text(_formatTime(_remainingSeconds)),
+              Component.text(_formatTime(state.remainingSeconds)),
             ]),
           ]),
 
@@ -256,21 +138,21 @@ class _TimerPanelState extends State<TimerPanel> {
             button(
               type: ButtonType.button,
               classes: 'btn btn-primary',
-              disabled: _isRunning,
-              onClick: _startTimer,
+              disabled: state.isRunning,
+              onClick: () => _timerBloc.add(const StartTimer()),
               [Component.text('Start')],
             ),
             button(
               type: ButtonType.button,
               classes: 'btn btn-secondary',
-              disabled: !_isRunning,
-              onClick: _pauseTimer,
+              disabled: !state.isRunning,
+              onClick: () => _timerBloc.add(const PauseTimer()),
               [Component.text('Pause')],
             ),
             button(
               type: ButtonType.button,
               classes: 'btn btn-outline-light',
-              onClick: _stopTimer,
+              onClick: () => _timerBloc.add(const StopTimer()),
               [Component.text('Stop')],
             ),
           ]),
@@ -284,7 +166,11 @@ class _TimerPanelState extends State<TimerPanel> {
                 events: {
                   'submit': (event) {
                     event.preventDefault();
-                    _saveSettings();
+                    _timerBloc.add(SaveTimerDurations(
+                      pomodoro: _inputPomodoro,
+                      shortBreak: _inputShort,
+                      longBreak: _inputLong,
+                    ));
                   },
                 },
                 classes: 'settings__form row g-2 mt-2 justify-content-center',
@@ -331,9 +217,9 @@ class _TimerPanelState extends State<TimerPanel> {
                       classes: 'btn btn-outline-light btn-sm',
                       [Component.text('Save durations')],
                     ),
-                    if (_settingsError.isNotEmpty)
+                    if (state.settingsError.isNotEmpty)
                       p(classes: 'settings__error text-danger small mt-2 mb-0', [
-                        Component.text(_settingsError),
+                        Component.text(state.settingsError),
                       ]),
                   ]),
                 ],

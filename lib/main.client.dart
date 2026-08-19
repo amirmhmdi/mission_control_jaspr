@@ -7,8 +7,10 @@ library;
 import 'package:jaspr/client.dart';
 // Imports the [App] component.
 import 'app.dart';
+import 'injection.dart';
 
 void main() {
+  setupLocator();
   // Attaches the [App] component to the <body> of the page.
-  runApp(App());
+  runApp(const App());
 }
