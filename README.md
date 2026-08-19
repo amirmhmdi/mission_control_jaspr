@@ -8,7 +8,7 @@ A modern, responsive **Pomodoro Focus Timer & Mission List** web application bui
 
 This project is a complete Dart & Jaspr re-architecture of the original **[Mission Control](https://github.com/amirmhmdi/mission-control)** web application, which was originally implemented in vanilla HTML, CSS, and JavaScript by our team for the **Code Institute AI Augmented FullStack Bootcamp** hackathon.
 
-The entire codebase was converted into a type-safe, component-driven Jaspr application by **[amirmhmdi](https://github.com/amirmhmdi)** with the assistance of AI pair programming powered by **Antigravity (Gemini 3.6 Flash!)**.
+The entire codebase was converted into a type-safe, component-driven Jaspr application with clean **BLoC state management** and **GetIt dependency injection** by **[amirmhmdi](https://github.com/amirmhmdi)** with the assistance of AI pair programming powered by **Antigravity (Gemini 3.6 Flash!)**.
 
 ---
 
@@ -24,6 +24,9 @@ The entire codebase was converted into a type-safe, component-driven Jaspr appli
   - Mark a mission as **Current** to focus your session.
   - Check off completed missions (with strikethrough styling).
   - Delete missions on the fly.
+- 🧱 **BLoC Architecture**: Clean separation of UI components and business logic (`TimerBloc`, `MissionsBloc`).
+- 💉 **Dependency Injection**: Modular service locator using `GetIt` for zero-coupling testing and service abstraction.
+- 🧪 **Comprehensive Unit Testing**: Full suite of unit tests for all BLoC events and state transitions using `bloc_test`.
 - ⚙️ **Customizable Durations**: Adjustable timer durations for Pomodoro, Short Break, and Long Break.
 - 💾 **Local Storage Persistence**: Automatically saves your missions, custom durations, and daily session counts across reloads.
 - 🔊 **Web Audio Notifications**: Synthesized completion alert beep using the browser's Web Audio API.
@@ -34,6 +37,9 @@ The entire codebase was converted into a type-safe, component-driven Jaspr appli
 ## 🛠️ Technology Stack
 
 - **Framework**: [Jaspr](https://jaspr.site) (`^0.22.4`) - Client-side rendering mode
+- **State Management**: [BLoC](https://pub.dev/packages/bloc) (`^8.1.4`)
+- **Dependency Injection**: [GetIt](https://pub.dev/packages/get_it) (`^8.3.0`)
+- **Testing**: [bloc_test](https://pub.dev/packages/bloc_test) & [test](https://pub.dev/packages/test)
 - **Language**: [Dart SDK](https://dart.dev) (`^3.9.2`)
 - **Styling**: Bootstrap 5.3, Google Fonts (Sora & Inter), and custom CSS
 - **Browser APIs**: `universal_web` for `localStorage` and `AudioContext`
@@ -46,7 +52,17 @@ The entire codebase was converted into a type-safe, component-driven Jaspr appli
 ```
 lib/
 ├── app.dart                    # Main App Shell & Component Composition
+├── injection.dart              # GetIt Service Locator Configuration
 ├── main.client.dart            # Client Entrypoint for Web Compilation
+├── bloc/
+│   ├── missions/
+│   │   ├── missions_bloc.dart  # Task Management BLoC
+│   │   ├── missions_event.dart # Missions Events
+│   │   └── missions_state.dart # Missions State & Computed Stats
+│   └── timer/
+│       ├── timer_bloc.dart     # Focus Timer BLoC & Ticker
+│       ├── timer_event.dart    # Timer Events
+│       └── timer_state.dart    # Timer State & Calculations
 ├── components/
 │   ├── app_footer.dart         # Footer with Contributor & AI Credits
 │   ├── app_header.dart         # Header & Branding Logo
@@ -58,8 +74,14 @@ lib/
 │   ├── durations.dart          # Timer Durations Data Model
 │   └── mission.dart            # Task / Mission Data Model
 └── services/
-    ├── audio_service.dart      # Web Audio API Sound Alerts
-    └── storage_service.dart    # Web LocalStorage Persistence
+    ├── audio_service.dart      # Abstract Audio Service & Web Audio API
+    └── storage_service.dart    # Abstract Storage Service & Web LocalStorage
+test/
+├── bloc/
+│   ├── missions_bloc_test.dart # Unit tests for MissionsBloc
+│   └── timer_bloc_test.dart    # Unit tests for TimerBloc
+└── mocks/
+    └── mock_services.dart      # In-Memory Mock Storage & Audio Services
 ```
 
 ---
@@ -80,7 +102,13 @@ dart pub global activate jaspr_cli
 dart pub get
 ```
 
-### 2. Run in Development Mode
+### 2. Run Unit Tests
+
+```bash
+dart test
+```
+
+### 3. Run in Development Mode
 
 ```bash
 jaspr serve
@@ -88,7 +116,7 @@ jaspr serve
 
 Open **`http://localhost:8080`** in your browser. The development server supports Hot Reload upon file changes.
 
-### 3. Build for Production
+### 4. Build for Production
 
 ```bash
 jaspr build
