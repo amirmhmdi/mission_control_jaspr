@@ -1,33 +1,42 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
-import 'package:jaspr_router/jaspr_router.dart';
 
-import 'components/header.dart';
-import 'pages/about.dart';
-import 'pages/home.dart';
+import 'components/app_footer.dart';
+import 'components/app_header.dart';
+import 'components/instructions_modal.dart';
+import 'components/missions_panel.dart';
+import 'components/stats_strip.dart';
+import 'components/timer_panel.dart';
 
-// The main component of your application.
-class App extends StatelessComponent {
+class App extends StatefulComponent {
   const App({super.key});
 
   @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> {
+  int _doneCount = 0;
+  int _incompleteCount = 0;
+
+  void _handleMissionsChanged(int done, int incomplete) {
+    setState(() {
+      _doneCount = done;
+      _incompleteCount = incomplete;
+    });
+  }
+
+  @override
   Component build(BuildContext context) {
-    // This method is rerun every time the component is rebuilt.
-    
-    // Renders a <div class="main"> html element with children.
-    return div(classes: 'main', [
-      Router(routes: [
-        ShellRoute(
-          builder: (context, state, child) => Component.fragment([
-            const Header(),
-            child,
-          ]),
-          routes: [
-            Route(path: '/', title: 'Home', builder: (context, state) => const Home()),
-            Route(path: '/about', title: 'About', builder: (context, state) => const About()),
-          ],
-        ),
+    return div(classes: 'container app-shell py-4 py-md-5', [
+      const AppHeader(),
+      main_(classes: 'row g-4', [
+        const TimerPanel(),
+        MissionsPanel(onMissionsChanged: _handleMissionsChanged),
+        StatsStrip(doneCount: _doneCount, incompleteCount: _incompleteCount),
       ]),
+      const AppFooter(),
+      const InstructionsModal(),
     ]);
   }
 }
